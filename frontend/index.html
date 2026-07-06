@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shopify Converter - Exporta Digital</title>
+<style>
+  :root {
+    --bg: #f5f6f8;
+    --card-bg: #ffffff;
+    --border: #e2e4e9;
+    --text: #1a1d23;
+    --text-muted: #6b7280;
+    --accent: #16a34a;
+    --accent-hover: #15803d;
+    --error: #dc2626;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    padding: 40px 16px;
+  }
+  .card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 32px;
+    max-width: 560px;
+    width: 100%;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+  h1 {
+    font-size: 22px;
+    margin: 0 0 4px;
+  }
+  p.subtitle {
+    color: var(--text-muted);
+    margin: 0 0 28px;
+    font-size: 14px;
+  }
+  fieldset {
+    border: none;
+    padding: 0;
+    margin: 0 0 20px;
+  }
+  label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+  .hint {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin: 4px 0 0;
+  }
+  input[type="file"], input[type="number"] {
+    width: 100%;
+    padding: 9px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 14px;
+    background: #fafafa;
+  }
+  .field { margin-bottom: 18px; }
+  .row { display: flex; gap: 16px; }
+  .row .field { flex: 1; }
+  button {
+    width: 100%;
+    padding: 12px;
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button:hover { background: var(--accent-hover); }
+  button:disabled { background: #9ca3af; cursor: not-allowed; }
+  .progress-wrap {
+    display: none;
+    margin-top: 24px;
+  }
+  .progress-bar-bg {
+    background: var(--border);
+    border-radius: 999px;
+    height: 10px;
+    overflow: hidden;
+  }
+  .progress-bar-fill {
+    background: var(--accent);
+    height: 100%;
+    width: 0%;
+    transition: width 0.3s ease;
+  }
+  .progress-label {
+    font-size: 13px;
+    color: var(--text-muted);
+    margin-top: 8px;
+    text-align: center;
+  }
+  .result {
+    display: none;
+    margin-top: 20px;
+    text-align: center;
+  }
+  .result a {
+    display: inline-block;
+    background: var(--accent);
+    color: white;
+    text-decoration: none;
+    padding: 12px 20px;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 14px;
+  }
+  .error-box {
+    display: none;
+    margin-top: 20px;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: var(--error);
+    padding: 12px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+  }
+  .divider {
+    border-top: 1px solid var(--border);
+    margin: 24px 0;
+  }
+</style>
+</head>
+<body>
+
+<div class="card">
+  <h1>Shopify Converter</h1>
+  <p class="subtitle">Envie as planilhas de produtos e imagens, ajuste a regra de preço e gere o CSV pronto para importar na Shopify.</p>
+
+  <form id="form-conversao">
+    <div class="field">
+      <label for="caracteristicas">Planilha de características (.csv)</label>
+      <input type="file" id="caracteristicas" name="caracteristicas" accept=".csv" required>
+    </div>
+
+    <div class="field">
+      <label for="imagens">Planilha de imagens (.csv)</label>
+      <input type="file" id="imagens" name="imagens" accept=".csv" required>
+    </div>
+
+    <div class="field">
+      <label for="precos">Planilha de preços internacionais (opcional, .xlsx)</label>
+      <input type="file" id="precos" name="precos" accept=".xlsx">
+      <p class="hint">Se enviada, o preço de cada SKU vem dela. Onde não houver SKU na planilha (ou se ela não for enviada), usamos o preço original da planilha de características.</p>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="row">
+      <div class="field">
+        <label for="divisor">Dividir valor por</label>
+        <input type="number" id="divisor" name="divisor" value="5" step="0.01" min="0.01" required>
+      </div>
+      <div class="field">
+        <label for="markup_percent">Adicionar margem (%)</label>
+        <input type="number" id="markup_percent" name="markup_percent" value="20" step="0.1" min="0" required>
+      </div>
+    </div>
+    <p class="hint">Regra aplicada: preço final (USD) = (valor / divisor) × (1 + margem / 100).</p>
+
+    <div class="divider"></div>
+
+    <button type="submit" id="btn-enviar">Gerar arquivo Shopify</button>
+  </form>
+
+  <div class="progress-wrap" id="progress-wrap">
+    <div class="progress-bar-bg">
+      <div class="progress-bar-fill" id="progress-fill"></div>
+    </div>
+    <p class="progress-label" id="progress-label">Enviando arquivos...</p>
+  </div>
+
+  <div class="result" id="result">
+    <p id="result-summary" style="font-size:14px; color:var(--text-muted); margin-bottom:14px;"></p>
+    <a id="download-link" href="#">Baixar CSV da Shopify</a>
+  </div>
+
+  <div class="error-box" id="error-box"></div>
+</div>
+
+<script>
+  // Depois de fazer o deploy do backend (Render), troque a URL abaixo pela URL real.
+  const API_URL = "http://localhost:8000";
+
+  const form = document.getElementById("form-conversao");
+  const btnEnviar = document.getElementById("btn-enviar");
+  const progressWrap = document.getElementById("progress-wrap");
+  const progressFill = document.getElementById("progress-fill");
+  const progressLabel = document.getElementById("progress-label");
+  const resultBox = document.getElementById("result");
+  const resultSummary = document.getElementById("result-summary");
+  const downloadLink = document.getElementById("download-link");
+  const errorBox = document.getElementById("error-box");
+
+  function resetUI() {
+    progressWrap.style.display = "none";
+    resultBox.style.display = "none";
+    errorBox.style.display = "none";
+    progressFill.style.width = "0%";
+  }
+
+  function mostrarErro(msg) {
+    errorBox.textContent = "Erro: " + msg;
+    errorBox.style.display = "block";
+    progressWrap.style.display = "none";
+    btnEnviar.disabled = false;
+  }
+
+  async function acompanharJob(jobId) {
+    const poll = async () => {
+      let resp;
+      try {
+        resp = await fetch(`${API_URL}/api/jobs/${jobId}`);
+      } catch (e) {
+        mostrarErro("não foi possível conectar ao servidor.");
+        return;
+      }
+      if (!resp.ok) {
+        mostrarErro("job não encontrado.");
+        return;
+      }
+      const job = await resp.json();
+
+      if (job.status === "error") {
+        mostrarErro(job.error || "falha desconhecida no processamento.");
+        return;
+      }
+
+      if (job.status === "processing") {
+        const total = job.total || 0;
+        const feitos = job.progress || 0;
+        const pct = total > 0 ? Math.round((feitos / total) * 100) : 0;
+        progressFill.style.width = pct + "%";
+        progressLabel.textContent = total > 0
+          ? `Traduzindo e montando produtos... ${feitos}/${total} (${pct}%)`
+          : "Lendo planilhas...";
+        setTimeout(poll, 2000);
+        return;
+      }
+
+      if (job.status === "done") {
+        progressWrap.style.display = "none";
+        resultSummary.textContent = `${job.produtos} produtos, ${job.linhas} linhas geradas.` +
+          (job.erros && job.erros.length ? ` (${job.erros.length} produtos com erro, ignorados)` : "");
+        downloadLink.href = `${API_URL}/api/jobs/${jobId}/download`;
+        resultBox.style.display = "block";
+        btnEnviar.disabled = false;
+      }
+    };
+    poll();
+  }
+
+  form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    resetUI();
+    btnEnviar.disabled = true;
+    progressWrap.style.display = "block";
+    progressLabel.textContent = "Enviando arquivos...";
+
+    const formData = new FormData();
+    formData.append("caracteristicas", document.getElementById("caracteristicas").files[0]);
+    formData.append("imagens", document.getElementById("imagens").files[0]);
+    const precosFile = document.getElementById("precos").files[0];
+    if (precosFile) formData.append("precos", precosFile);
+    formData.append("divisor", document.getElementById("divisor").value);
+    formData.append("markup_percent", document.getElementById("markup_percent").value);
+
+    let resp;
+    try {
+      resp = await fetch(`${API_URL}/api/jobs`, { method: "POST", body: formData });
+    } catch (e) {
+      mostrarErro("não foi possível conectar ao servidor de processamento.");
+      return;
+    }
+
+    if (!resp.ok) {
+      const detalhe = await resp.text();
+      mostrarErro(detalhe || "falha ao enviar arquivos.");
+      return;
+    }
+
+    const { job_id } = await resp.json();
+    acompanharJob(job_id);
+  });
+</script>
+
+</body>
+</html>

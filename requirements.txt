@@ -1,0 +1,6 @@
+pandas
+openpyxl
+python-dotenv
+openai
+tqdm
+python-slugify
